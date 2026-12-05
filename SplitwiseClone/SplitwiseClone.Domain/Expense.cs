@@ -17,4 +17,8 @@ public class Expense
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
 
     public List<ExpenseSplit> Splits { get; set; } = new();
+
+    public decimal OriginalAmount { get; set; }
+public string OriginalCurrency { get; set; } = "UAH";
+public decimal ExchangeRate { get; set; } = 1m;
 }

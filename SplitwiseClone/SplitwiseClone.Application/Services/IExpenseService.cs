@@ -11,5 +11,6 @@ public interface IExpenseService
         IReadOnlyCollection<Guid> participantUserIds,
         Guid? groupId = null,
         bool isPayment = false,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        string currency = "UAH");
 }
