@@ -33,8 +33,8 @@ public class ExpensesController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetAll(CancellationToken cancellationToken)
     {
-        var expenses = await _expenseRepository.GetAllAsync();
-        return Ok(expenses);
+        var items = await _expenseRepository.GetAllAsync();
+        return Ok(items);
     }
 
     [HttpPost]
@@ -59,7 +59,8 @@ public class ExpensesController : ControllerBase
             request.ParticipantUserIds,
             request.GroupId,
             request.IsPayment,
-            cancellationToken);
+            cancellationToken,
+            request.Currency);
 
         await _unitOfWork.SaveChangesAsync();
 

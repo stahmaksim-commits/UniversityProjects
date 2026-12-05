@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using SplitwiseClone.Infrastructure.Exceptions;
 
 namespace SplitwiseClone.Api.Middleware;
 
@@ -36,6 +37,11 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         {
             statusCode = StatusCodes.Status403Forbidden;
             title = "Forbidden";
+        }
+        else if (exception is NbuServiceUnavailableException)
+        {
+            statusCode = StatusCodes.Status503ServiceUnavailable;
+            title = "Service unavailable";
         }
 
         var problem = new ProblemDetails

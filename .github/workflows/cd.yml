@@ -30,7 +30,7 @@ jobs:
       - name: Run tests (if test projects exist)
         run: |
           if ls ./**/*Tests*.csproj 1>/dev/null 2>&1; then
-            dotnet test --configuration Release --no-build
+            dotnet test SplitwiseClone.Tests/SplitwiseClone.Tests.csproj --configuration Release
           else
             echo "No test projects found, skipping dotnet test"
           fi
