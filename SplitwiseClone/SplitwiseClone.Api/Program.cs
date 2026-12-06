@@ -8,6 +8,7 @@ using SplitwiseClone.Application.Services;
 using SplitwiseClone.Application.Validators;
 using SplitwiseClone.Domain;
 using SplitwiseClone.Infrastructure;
+using SplitwiseClone.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
