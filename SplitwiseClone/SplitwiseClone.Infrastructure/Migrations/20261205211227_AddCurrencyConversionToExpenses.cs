@@ -15,28 +15,36 @@ namespace SplitwiseClone.Infrastructure.Migrations
                 table: "Groups",
                 type: "TEXT",
                 nullable: false,
-                defaultValue: "");
+                defaultValue: "UAH");
 
             migrationBuilder.AddColumn<decimal>(
                 name: "ExchangeRate",
                 table: "Expenses",
                 type: "TEXT",
                 nullable: false,
-                defaultValue: 0m);
+                defaultValue: 1m);
 
             migrationBuilder.AddColumn<decimal>(
                 name: "OriginalAmount",
                 table: "Expenses",
                 type: "TEXT",
                 nullable: false,
-                defaultValue: 0m);
+                defaultValue: 1m);
 
             migrationBuilder.AddColumn<string>(
                 name: "OriginalCurrency",
                 table: "Expenses",
                 type: "TEXT",
                 nullable: false,
-                defaultValue: "");
+                defaultValue: "UAH");
+            migrationBuilder.Sql("""
+                UPDATE "Groups" SET "Currency" = 'UAH' WHERE "Currency" IS NULL OR "Currency" = '';
+                UPDATE "Expenses" SET "OriginalAmount" = "TotalCost", "ExchangeRate" = 1, "OriginalCurrency" = 'UAH';
+            """);
+            migrationBuilder.Sql("""
+                UPDATE "Groups" SET "Currency" = 'UAH' WHERE "Currency" IS NULL OR "Currency" = '';
+                UPDATE "Expenses" SET "OriginalAmount" = "TotalCost", "ExchangeRate" = 1, "OriginalCurrency" = 'UAH';
+            """);
         }
 
         /// <inheritdoc />

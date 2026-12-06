@@ -54,6 +54,10 @@ public class GroupsController : ControllerBase
     [HttpPost]
     public async Task<IActionResult> Create([FromBody] Group group)
     {
+        group.Currency = string.IsNullOrWhiteSpace(group.Currency) ? "UAH" : group.Currency.Trim().ToUpperInvariant();
+        if (group.Currency.Length != 3 || !group.Currency.All(char.IsAsciiLetter))
+            throw new ArgumentException("Currency must be a 3-letter ISO code.", nameof(group.Currency));
+
         await _groupRepository.AddAsync(group);
         await _unitOfWork.SaveChangesAsync();
         return CreatedAtAction(nameof(GetAll), new { id = group.Id }, group);

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Http.Resilience;
 using FluentValidation;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -25,7 +26,13 @@ builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IExpenseService, ExpenseService>();
 builder.Services.AddScoped<IBalanceService, BalanceService>();
 builder.Services.AddMemoryCache();
-builder.Services.AddHttpClient<IExchangeRateProvider, NbuExchangeRateProvider>();
+var nbuBaseUrl = builder.Configuration["NbuApi:BaseUrl"] ?? "https://bank.gov.ua/";
+builder.Services
+    .AddHttpClient<IExchangeRateProvider, NbuExchangeRateProvider>(client =>
+    {
+        client.BaseAddress = new Uri(nbuBaseUrl);
+    })
+    .AddStandardResilienceHandler();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateEqualSplitExpenseRequestValidator>();
 builder.Services.AddAuthorization();
 
