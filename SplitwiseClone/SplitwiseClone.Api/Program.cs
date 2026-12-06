@@ -1,5 +1,5 @@
-using Microsoft.Extensions.Http.Resilience;
 using FluentValidation;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using SplitwiseClone.Api.Middleware;
@@ -8,7 +8,6 @@ using SplitwiseClone.Application.Services;
 using SplitwiseClone.Application.Validators;
 using SplitwiseClone.Domain;
 using SplitwiseClone.Infrastructure;
-using SplitwiseClone.Infrastructure.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -21,18 +20,28 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.AddIdentityApiEndpoints<ApplicationUser>()
     .AddEntityFrameworkStores<AppDbContext>();
 
+builder.Services
+    .AddAuthentication(options =>
+    {
+        options.DefaultAuthenticateScheme = HeaderAuthHandler.SchemeName;
+        options.DefaultChallengeScheme = HeaderAuthHandler.SchemeName;
+    })
+    .AddScheme<AuthenticationSchemeOptions, HeaderAuthHandler>(
+        HeaderAuthHandler.SchemeName,
+        _ => { });
+
 builder.Services.AddScoped(typeof(IRepository<>), typeof(Repository<>));
 builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
 builder.Services.AddScoped<IExpenseService, ExpenseService>();
 builder.Services.AddScoped<IBalanceService, BalanceService>();
 builder.Services.AddMemoryCache();
-var nbuBaseUrl = builder.Configuration["NbuApi:BaseUrl"] ?? "https://bank.gov.ua/";
-builder.Services
-    .AddHttpClient<IExchangeRateProvider, NbuExchangeRateProvider>(client =>
-    {
-        client.BaseAddress = new Uri(nbuBaseUrl);
-    })
-    .AddStandardResilienceHandler();
+
+builder.Services.AddHttpClient<IExchangeRateProvider, NbuExchangeRateProvider>(client =>
+{
+    var baseUrl = builder.Configuration["NbuApi:BaseUrl"] ?? "https://bank.gov.ua/";
+    client.BaseAddress = new Uri(baseUrl);
+})
+.AddStandardResilienceHandler();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateEqualSplitExpenseRequestValidator>();
 builder.Services.AddAuthorization();
 
