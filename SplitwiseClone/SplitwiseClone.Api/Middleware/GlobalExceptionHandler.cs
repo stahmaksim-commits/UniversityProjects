@@ -1,5 +1,7 @@
+using System.IO;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
+using SplitwiseClone.Domain;
 using SplitwiseClone.Infrastructure.Exceptions;
 
 namespace SplitwiseClone.Api.Middleware;
@@ -23,22 +25,27 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
         int statusCode = StatusCodes.Status500InternalServerError;
         string title = "Internal server error";
 
-        if (exception is KeyNotFoundException)
+        if (exception is KeyNotFoundException or NotFoundException)
         {
             statusCode = StatusCodes.Status404NotFound;
             title = "Not found";
         }
-        else if (exception is ArgumentException or InvalidOperationException)
-        {
-            statusCode = StatusCodes.Status400BadRequest;
-            title = "Bad request";
-        }
-        else if (exception is UnauthorizedAccessException)
+        else if (exception is ForbiddenException or UnauthorizedAccessException)
         {
             statusCode = StatusCodes.Status403Forbidden;
             title = "Forbidden";
         }
-        else if (exception is NbuServiceUnavailableException)
+        else if (exception is BadHttpRequestException { StatusCode: StatusCodes.Status413PayloadTooLarge } or InvalidDataException)
+        {
+            statusCode = StatusCodes.Status413PayloadTooLarge;
+            title = "Payload too large";
+        }
+        else if (exception is ArgumentException or InvalidOperationException or BadRequestException)
+        {
+            statusCode = StatusCodes.Status400BadRequest;
+            title = "Bad request";
+        }
+        else if (exception is NbuServiceUnavailableException or StorageUnavailableException)
         {
             statusCode = StatusCodes.Status503ServiceUnavailable;
             title = "Service unavailable";

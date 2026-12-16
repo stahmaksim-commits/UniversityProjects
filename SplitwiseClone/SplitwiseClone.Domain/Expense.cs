@@ -19,6 +19,12 @@ public class Expense
     public List<ExpenseSplit> Splits { get; set; } = new();
 
     public decimal OriginalAmount { get; set; }
-public string OriginalCurrency { get; set; } = "UAH";
-public decimal ExchangeRate { get; set; } = 1m;
+    public string OriginalCurrency { get; set; } = "UAH";
+    public decimal ExchangeRate { get; set; } = 1m;
+
+    public string? ReceiptKey { get; set; }
+    public string? ReceiptContentType { get; set; }
+    public string? ReceiptOriginalFileName { get; set; }
+
+    public bool HasReceipt => !string.IsNullOrWhiteSpace(ReceiptKey);
 }
