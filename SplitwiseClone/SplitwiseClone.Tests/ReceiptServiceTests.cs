@@ -344,4 +344,122 @@ public sealed class ReceiptServiceTests
         _expenseRepositoryMock.Verify(r => r.Update(expense), Times.Once);
         _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Once);
     }
+
+    [Fact]
+    public async Task CreateUploadUrlAsync_ValidRequest_ReturnsPutUrlForExpenseKey()
+    {
+        var userId = Guid.NewGuid();
+        var expense = new Expense { Id = Guid.NewGuid(), CreatedByUserId = userId };
+        var service = CreateService((_, _) => Task.FromResult<Expense?>(expense));
+        var expiresAt = DateTimeOffset.UtcNow.AddMinutes(5);
+
+        string? requestedKey = null;
+        _fileStorageMock
+            .Setup(s => s.GetPresignedPutUrlAsync(
+                It.IsAny<string>(),
+                "image/png",
+                ReceiptService.DirectUploadUrlLifetime,
+                It.IsAny<CancellationToken>()))
+            .Callback<string, string, TimeSpan, CancellationToken>((key, _, _, _) => requestedKey = key)
+            .ReturnsAsync(new PresignedUrlResult("https://storage.test/put-url", expiresAt));
+
+        var response = await service.CreateUploadUrlAsync(
+            expense.Id,
+            userId,
+            new CreateReceiptUploadUrlRequest("image/png", 1024, "check.png"));
+
+        Assert.Equal(expense.Id, response.ExpenseId);
+        Assert.NotNull(requestedKey);
+        Assert.Equal(requestedKey, response.ObjectKey);
+        Assert.StartsWith($"receipts/{expense.Id}/", response.ObjectKey);
+        Assert.EndsWith(".png", response.ObjectKey);
+        Assert.Equal("image/png", response.ContentType);
+        Assert.Equal("https://storage.test/put-url", response.UploadUrl);
+        Assert.Equal(expiresAt, response.ExpiresAt);
+    }
+
+    [Fact]
+    public async Task CreateUploadUrlAsync_InvalidContentTypeOrTooLarge_ThrowsBadRequest()
+    {
+        var userId = Guid.NewGuid();
+        var expense = new Expense { Id = Guid.NewGuid(), CreatedByUserId = userId };
+        var service = CreateService((_, _) => Task.FromResult<Expense?>(expense));
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.CreateUploadUrlAsync(
+                expense.Id,
+                userId,
+                new CreateReceiptUploadUrlRequest("application/pdf", 500, "doc.pdf")));
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.CreateUploadUrlAsync(
+                expense.Id,
+                userId,
+                new CreateReceiptUploadUrlRequest("image/jpeg", 6L * 1024 * 1024, "huge.jpg")));
+
+        _fileStorageMock.Verify(
+            s => s.GetPresignedPutUrlAsync(
+                It.IsAny<string>(),
+                It.IsAny<string>(),
+                It.IsAny<TimeSpan>(),
+                It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ConfirmUploadAsync_ValidKey_SavesMetadataDeletesPreviousAndReturnsGetUrl()
+    {
+        var userId = Guid.NewGuid();
+        const string oldKey = "receipts/other/old.jpg";
+        var expense = new Expense
+        {
+            Id = Guid.NewGuid(),
+            CreatedByUserId = userId,
+            ReceiptKey = oldKey,
+            ReceiptContentType = "image/jpeg",
+            ReceiptOriginalFileName = "old.jpg"
+        };
+        var service = CreateService((_, _) => Task.FromResult<Expense?>(expense));
+        var validKey = $"receipts/{expense.Id}/{Guid.NewGuid():N}.webp";
+        var expiresAt = DateTimeOffset.UtcNow.AddMinutes(15);
+
+        _unitOfWorkMock.Setup(u => u.SaveChangesAsync()).ReturnsAsync(1);
+        _fileStorageMock
+            .Setup(s => s.GetPresignedGetUrlAsync(
+                validKey,
+                ReceiptService.DefaultPresignedUrlLifetime,
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PresignedUrlResult("https://storage.test/get-url", expiresAt));
+
+        var response = await service.ConfirmUploadAsync(
+            expense.Id,
+            userId,
+            new ConfirmReceiptUploadRequest(validKey, "image/webp", "folder/receipt.webp"));
+
+        Assert.Equal(validKey, expense.ReceiptKey);
+        Assert.Equal("image/webp", expense.ReceiptContentType);
+        Assert.Equal("receipt.webp", expense.ReceiptOriginalFileName);
+        Assert.Equal("https://storage.test/get-url", response.PresignedUrl);
+        Assert.Equal(expiresAt, response.ExpiresAt);
+        _fileStorageMock.Verify(
+            s => s.DeleteObjectAsync(oldKey, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
+    [Fact]
+    public async Task ConfirmUploadAsync_KeyForDifferentExpense_ThrowsBadRequest()
+    {
+        var userId = Guid.NewGuid();
+        var expense = new Expense { Id = Guid.NewGuid(), CreatedByUserId = userId };
+        var service = CreateService((_, _) => Task.FromResult<Expense?>(expense));
+        var foreignKey = $"receipts/{Guid.NewGuid()}/{Guid.NewGuid():N}.png";
+
+        await Assert.ThrowsAsync<BadRequestException>(() =>
+            service.ConfirmUploadAsync(
+                expense.Id,
+                userId,
+                new ConfirmReceiptUploadRequest(foreignKey, "image/png", "check.png")));
+
+        _unitOfWorkMock.Verify(u => u.SaveChangesAsync(), Times.Never);
+    }
 }

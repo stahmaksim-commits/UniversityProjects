@@ -126,6 +126,38 @@ public class ExpensesController : ControllerBase
         return NoContent();
     }
 
+    [HttpPost("{id:guid}/receipt/upload-url")]
+    public async Task<IActionResult> CreateReceiptUploadUrl(
+        Guid id,
+        [FromBody] CreateReceiptUploadUrlRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        var result = await _receiptService.CreateUploadUrlAsync(
+            expenseId: id,
+            currentUserId: userId,
+            request: request,
+            cancellationToken: cancellationToken);
+
+        return Ok(result);
+    }
+
+    [HttpPost("{id:guid}/receipt/confirm")]
+    public async Task<IActionResult> ConfirmReceiptUpload(
+        Guid id,
+        [FromBody] ConfirmReceiptUploadRequest request,
+        CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+        var result = await _receiptService.ConfirmUploadAsync(
+            expenseId: id,
+            currentUserId: userId,
+            request: request,
+            cancellationToken: cancellationToken);
+
+        return Ok(result);
+    }
+
     private Guid GetCurrentUserId()
     {
         var rawClaim = User.FindFirstValue(ClaimTypes.NameIdentifier);

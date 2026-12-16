@@ -25,6 +25,12 @@ public interface IFileStorageService
         TimeSpan lifetime,
         CancellationToken cancellationToken = default);
 
+    Task<PresignedUrlResult> GetPresignedPutUrlAsync(
+        string objectKey,
+        string contentType,
+        TimeSpan lifetime,
+        CancellationToken cancellationToken = default);
+
     Task DeleteObjectAsync(
         string objectKey,
         CancellationToken cancellationToken = default);

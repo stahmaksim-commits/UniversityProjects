@@ -18,10 +18,18 @@ public sealed class S3FileStorageService : IFileStorageService, IDisposable
     public S3FileStorageService(
         IOptions<StorageOptions> options,
         TimeProvider timeProvider)
+        : this(options, timeProvider, CreateClient(options.Value))
     {
-        _options = options.Value;
-        _timeProvider = timeProvider;
-        _s3Client = CreateClient(_options);
+    }
+
+    internal S3FileStorageService(
+        IOptions<StorageOptions> options,
+        TimeProvider timeProvider,
+        IAmazonS3 s3Client)
+    {
+        _options = options.Value ?? throw new ArgumentNullException(nameof(options));
+        _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
+        _s3Client = s3Client ?? throw new ArgumentNullException(nameof(s3Client));
     }
 
     public async Task<StoredObjectResult> UploadReceiptAsync(
@@ -105,6 +113,49 @@ public sealed class S3FileStorageService : IFileStorageService, IDisposable
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             throw new StorageUnavailableException($"Failed to generate presigned URL for '{objectKey}'.", ex);
+        }
+    }
+
+    public Task<PresignedUrlResult> GetPresignedPutUrlAsync(
+        string objectKey,
+        string contentType,
+        TimeSpan lifetime,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+
+        try
+        {
+            var effectiveLifetime = lifetime > TimeSpan.Zero
+                ? lifetime
+                : TimeSpan.FromMinutes(5);
+
+            var expiresAt = _timeProvider.GetUtcNow().Add(effectiveLifetime);
+
+            var urlRequest = new GetPreSignedUrlRequest
+            {
+                BucketName = _options.BucketName,
+                Key = objectKey,
+                Verb = HttpVerb.PUT,
+                ContentType = contentType,
+                Expires = expiresAt.UtcDateTime
+            };
+
+            var url = _s3Client.GetPreSignedURL(urlRequest);
+            if (string.IsNullOrWhiteSpace(url))
+            {
+                throw new StorageUnavailableException($"Failed to generate presigned PUT URL for '{objectKey}'.");
+            }
+
+            return Task.FromResult(new PresignedUrlResult(Url: url, ExpiresAt: expiresAt));
+        }
+        catch (StorageUnavailableException)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            throw new StorageUnavailableException($"Failed to generate presigned PUT URL for '{objectKey}'.", ex);
         }
     }
 
